@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>책 바코드 조회</title>
+<style>
+:root{--ink:#1d1d1f;--mute:#6e6e73;--line:#e5e5ea;--bg:#f7f7f8;--pink:#fde4ea;--blue:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:max(12px,env(safe-area-inset-top)) 12px 40px}
+h1{font-size:18px;margin:4px 2px 10px}
+.bar{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 14px;background:var(--ink);color:#fff}
+button.sub{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.scanbtn{width:100%;margin-top:8px;background:var(--blue);padding:16px;font-size:17px}
+#cam{margin-top:8px;position:relative;border-radius:12px;overflow:hidden;background:#000}
+#cam video{width:100%;display:block;max-height:46vh;object-fit:cover}
+#cam .guide{position:absolute;left:10%;right:10%;top:50%;height:2px;background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+#cam button{position:absolute;right:8px;top:8px;padding:8px 12px;background:rgba(0,0,0,.6)}
+#status{margin:12px 2px;color:var(--mute);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}
+.stage{font:700 18px ui-monospace,Menlo,monospace}
+.chip{font-size:12px;padding:2px 8px;border-radius:99px;background:#eee;color:#333}
+.chip.pink{background:var(--pink);color:#000}
+.title{font-weight:700;font-size:16px}
+.meta{color:var(--mute);font-size:13px;margin-top:2px}
+.read{font-size:13px;font-weight:700;margin-top:6px}
+.read.none{color:var(--blue)}
+.read.done{color:#b42318}
+.looked{font-size:14px;margin:10px 2px 0}
+.looked b{font-weight:700}
+</style>
+</head>
+<body>
+<h1>📚 책 바코드 조회</h1>
+<div class="bar">
+  <input id="q" inputmode="search" placeholder="ISBN 숫자 또는 책 제목" autocomplete="off">
+  <button id="go">조회</button>
+</div>
+<button class="scanbtn" id="scan">📷 바코드 찍기</button>
+<div id="cam" hidden><video id="video" playsinline muted autoplay></video><div class="guide"></div><button id="stop" class="sub">닫기</button></div>
+<div id="status">책나무 데이터를 불러오는 중…</div>
+<div id="out"></div>
+
+<script>
+var BOOKS=[],IDX=null,reader=null;
+var GRADE={JK2:'5~7세',JK3:'초1',JK4:'초2',JK5:'초3',JK6:'초4',JK7:'초5',JK8:'초6',JK9:'중등',JK10:'중3이상'};
+function $(id){return document.getElementById(id)}
+function norm(s){return String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+fetch('books.json').then(function(r){return r.json()}).then(function(d){
+  BOOKS=d;IDX=d.map(function(b){return norm(b[4])});
+  $('status').textContent='책나무 '+d.length.toLocaleString()+'권 준비 완료. 바코드를 찍어 보세요.';
+}).catch(function(){$('status').textContent='데이터를 불러오지 못했어요. 새로고침해 주세요.'});
+
+function variants(t){
+  var v=[t],m=t.split(/[:(\[]/)[0].trim();
+  if(m&&m!==t)v.push(m);
+  var m2=t.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
+  if(m2&&v.indexOf(m2)<0)v.push(m2);
+  return v;
+}
+function search(title,author){
+  var seen={},res=[],an=norm(author||'');
+  variants(title).forEach(function(v,vi){
+    var n=norm(v);if(n.length<2)return;
+    for(var i=0;i<IDX.length;i++){
+      var t=IDX[i];if(seen[i]||!t)continue;
+      var score=0;
+      if(t===n)score=100;
+      else if(n.length>=4&&t.length>=4&&(t.indexOf(n)===0||n.indexOf(t)===0))score=60;
+      else if(n.length>=6&&t.indexOf(n)>=0)score=40;
+      if(!score)continue;
+      var b=BOOKS[i];
+      if(an&&norm(b[8])&&(an.indexOf(norm(b[8]).slice(0,3))>=0))score+=10;
+      seen[i]=1;res.push({b:b,s:score-vi});
+    }
+  });
+  res.sort(function(a,c){return c.s-a.s||c.b[5]-a.b[5]});
+  return res.slice(0,8).map(function(x){return x.b});
+}
+function card(b){
+  var lang=b[0]==='K'?'한글':'영어',grade=b[0]==='K'?(GRADE[b[1]]||''):'';
+  var tags='<span class="chip">'+lang+'</span><span class="chip">'+esc(b[2])+(b[3]?' · '+esc(b[3]):'')+'</span>';
+  if(b[6])tags+='<span class="chip pink">위클리</span>';
+  if(b[7])tags+='<span class="chip pink">'+esc(b[7])+'</span>';
+  if(b[10])tags+='<span class="chip pink">BEST</span>';
+  var r=b[9],rt=r===3?'둘 다 읽음':r===1?'영인 읽음':r===2?'제인 읽음':'아직 안 읽음';
+  return '<div class="card"><div class="top"><span class="stage">'+esc(b[1])+'</span>'+(grade?'<span class="chip">'+grade+'</span>':'')+tags+'</div>'
+   +'<div class="title">'+esc(b[4])+'</div><div class="meta">'+esc(b[8])+' · 리뷰 '+b[5]+'</div>'
+   +'<div class="read '+(r?'done':'none')+'">'+rt+'</div></div>';
+}
+function show(label,list,note){
+  var h=label?'<div class="looked">'+label+'</div>':'';
+  if(list.length)h+=list.map(card).join('');
+  else h+='<div class="card">책나무 시트에서 찾지 못했어요.'+(note?'<div class="meta">'+note+'</div>':'')+'<div class="meta">위 입력칸에 제목 일부를 직접 넣어 조회해 보세요.</div></div>';
+  $('out').innerHTML=h;
+}
+function lookupTitle(isbn){
+  return fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data').then(function(r){return r.json()}).then(function(j){
+    var o=j['ISBN:'+isbn];
+    if(o&&o.title)return {title:o.title,author:(o.authors&&o.authors[0]&&o.authors[0].name)||''};
+    throw 0;
+  }).catch(function(){
+    return fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn+'&maxResults=3').then(function(r){return r.json()}).then(function(j){
+      var it=j.items&&j.items[0];
+      if(it&&it.volumeInfo&&it.volumeInfo.title)return {title:it.volumeInfo.title,author:(it.volumeInfo.authors||[]).join(' ')};
+      return null;
+    }).catch(function(){return null});
+  });
+}
+function byIsbn(isbn){
+  $('q').value=isbn;$('status').textContent='ISBN '+isbn+' 제목 조회 중…';$('out').innerHTML='';
+  lookupTitle(isbn).then(function(t){
+    $('status').textContent='';
+    if(!t){show('ISBN <b>'+isbn+'</b>',[],'이 바코드의 제목을 인터넷에서 찾지 못했어요.');return}
+    show('바코드 제목: <b>'+esc(t.title)+'</b>',search(t.title,t.author));
+  });
+}
+function run(){
+  var v=$('q').value.trim().replace(/-/g,'');if(!v)return;
+  if(!IDX){$('status').textContent='데이터를 아직 불러오는 중이에요.';return}
+  if(/^\d{10,13}$/.test(v))byIsbn(v);
+  else{$('status').textContent='';show('제목 검색: <b>'+esc(v)+'</b>',search(v,''))}
+}
+$('go').onclick=run;
+$('q').addEventListener('keydown',function(e){if(e.key==='Enter')run()});
+
+function loadZX(){return new Promise(function(ok,no){
+  if(window.ZXing)return ok();
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+  s.onload=ok;s.onerror=no;document.head.appendChild(s);
+})}
+function stopScan(){try{reader&&reader.reset()}catch(e){}reader=null;$('cam').hidden=true}
+$('stop').onclick=stopScan;
+$('scan').onclick=function(){
+  if(!IDX){$('status').textContent='데이터를 아직 불러오는 중이에요.';return}
+  $('status').textContent='카메라를 켜는 중…';
+  loadZX().then(function(){
+    var hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13]);
+    reader=new ZXing.BrowserMultiFormatReader(hints,250);
+    $('cam').hidden=false;
+    $('status').textContent='책 뒤표지 바코드(978로 시작)를 빨간 선에 맞춰 주세요.';
+    reader.decodeFromConstraints({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}},'video',function(res){
+      if(!res)return;
+      var t=res.getText();
+      if(/^97[89]\d{10}$/.test(t)){if(navigator.vibrate)navigator.vibrate(60);stopScan();byIsbn(t)}
+    }).catch(function(){stopScan();$('status').textContent='카메라를 켤 수 없어요. 설정에서 카메라 권한을 허용하거나, 아이폰 기본 카메라로 찍은 숫자를 입력칸에 넣어 주세요.'});
+  }).catch(function(){$('status').textContent='스캐너를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'});
+};
+</script>
+</body>
+</html>
