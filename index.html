@@ -33,6 +33,7 @@ h1{font-size:19px;margin:0;font-weight:900;letter-spacing:-.02em}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}
+.lvp{font-size:10px;font-weight:600;color:var(--sub);margin-right:2px;vertical-align:2px}
 .chip small{color:var(--sub);margin-left:3px;font-variant-numeric:tabular-nums}
 .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chip[aria-pressed="true"] small{color:var(--bg);opacity:.8}
@@ -152,7 +153,7 @@ function copy(text,btn){
 function row(b,mode){
   const k=key(b),got=mode==="list"&&!!S.pick[k];
   const acts=mode==="list"?`<a href="${searchUrl(b.t,b)}" target="_blank" rel="noopener">검색</a>`:mode==="prep"?`<span class="tg">${b.rp?"반납 "+esc(b.rp):"반납일 미정"}</span>`:`<button type="button" data-a="unborrow">빌림 취소</button>`;
-  return `<li class="${got?"got":""}${mode==="list"?"":" nb"}" data-k="${esc(k)}"><input type="checkbox" aria-label="체크" ${got?"checked":""}${mode==="list"?"":" hidden"}><div><div class="h"><div class="call">${esc(b.c)}</div><div class="acts">${acts}</div></div><div class="tl">${esc(b.t)}<button type="button" class="cp" data-a="copy">복사</button></div><div class="meta">${esc(b.a)}${b.a&&b.p?" · ":""}${esc(b.p)}${b.j?` <span class="tg who-j">제인 읽음</span>`:""}${b.cat?` <span class="tg">${esc(b.cat)}</span>`:""}${b.tb?` <span class="tg">${esc(b.tb)}</span>`:""}${b.go?` <span class="tg gosu">고수</span>`:""}${b.tg==="여분"?` <span class="tg sp">여분</span>`:""}</div></div></li>`;
+  return `<li class="${got?"got":""}${mode==="list"?"":" nb"}" data-k="${esc(k)}"><input type="checkbox" aria-label="체크" ${got?"checked":""}${mode==="list"?"":" hidden"}><div><div class="h"><div class="call">${esc(b.c)}</div><div class="acts">${acts}</div></div><div class="tl">${b.lv?`<small class="lvp">${esc(b.lv)}</small> `:""}${esc(b.t)}<button type="button" class="cp" data-a="copy">복사</button></div><div class="meta">${esc(b.a)}${b.a&&b.p?" · ":""}${esc(b.p)}${b.j?` <span class="tg who-j">제인 읽음</span>`:""}${b.cat?` <span class="tg">${esc(b.cat)}</span>`:""}${b.tb?` <span class="tg">${esc(b.tb)}</span>`:""}${b.go?` <span class="tg gosu">고수</span>`:""}${b.tg==="여분"?` <span class="tg sp">여분</span>`:""}</div></div></li>`;
 }
 function count(){
   const n=[...BOOKS,...EBOOKS,...SPECIAL].filter(b=>S.pick[key(b)]&&!isBor(b)&&!isRY(b)).length;
