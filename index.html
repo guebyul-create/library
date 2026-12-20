@@ -171,9 +171,10 @@ function render(){try{_st()}catch(e){}
   }
   $("out").innerHTML=h||'<div class="empty">빌릴 책이 없어요</div>';
   const grps=lang==="en"?GRP:[];
-  $("tabs").innerHTML=[["wait","전체",list.length],...grps.map(g=>["g:"+g,g,list.filter(b=>b.grp===g).length])].map(([id,n,c])=>`<button type="button" data-t="${id}" aria-pressed="${tab===id}">${n}<small>${c}</small></button>`).join("");
+  $("tabs").innerHTML=[["wait","전체",list.length],...(lang==="en"?[]:[["wk","12월 위클리",list.filter(b=>b.tb==="12월 위클리").length]]),...grps.map(g=>["g:"+g,g,list.filter(b=>b.grp===g).length])].map(([id,n,c])=>`<button type="button" data-t="${id}" aria-pressed="${tab===id}">${n}<small>${c}</small></button>`).join("");
   if(tab.startsWith("g:")){const l2=list.filter(b=>b.grp===tab.slice(2));$("out").innerHTML=l2.length?shelfHtml(l2):'<div class="empty">빌릴 책이 없어요</div>'}
-  document.querySelector(".dock").hidden=!(tab==="wait"||tab.startsWith("g:"));try{sumBars(list)}catch(e){}
+  if(tab==="wk"){const l3=list.filter(b=>b.tb==="12월 위클리");$("out").innerHTML=l3.length?shelfHtml(l3):'<div class="empty">빌릴 책이 없어요</div>'}
+  document.querySelector(".dock").hidden=!(tab==="wait"||tab==="wk"||tab.startsWith("g:"));try{sumBars(list)}catch(e){}
   $("lang").innerHTML=[["ko","한글 · 중앙 (주중)"],["en","영어 · 송파 (주말)"]].map(([id,n])=>`<button type="button" data-l="${id}" aria-pressed="${lang===id}">${n}</button>`).join("");
   count();
 }
